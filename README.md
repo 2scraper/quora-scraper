@@ -27,14 +27,29 @@ different catalogues: `www.quora.com` plus `es.`, `fr.`, `de.`, `it.`, `jp.`,
 >
 > | you ask for | rows | upvotes, views, created_at, full text |
 > |---|---|---|
-> | a **question** page | its answers | **yes** — from the inlined payload |
+> | a **question** page | its answers | **yes, on the rows the inlined payload covers** — 2–3% of a browser run's rows on the 2026-12-07 canary; the rest are read off cards |
 > | a **profile** | that author's answers | **yes**, for the ones the payload covers |
-> | a **topic** feed | the topic's answers | **no** — card only, body truncated to 3 lines |
+> | a **topic** feed | the topic's answers | **no** — card only, body truncated to 3 lines. **No verified working path since 2026-11-23**: see [Requirements and access](#requirements-and-access) |
 >
 > A topic page's answers arrive over a later XHR, so its inlined payload holds
 > **0 answer objects** (measured, two topic captures in two languages). The
 > `data_source` column on every row says which view built it, and the run
 > says so at startup.
+
+---
+
+## Requirements and access
+
+| | |
+|---|---|
+| Runtime | Python 3.9–3.12; Playwright is the primary engine, Selenium or pyppeteer the alternatives, one engine per virtualenv. The browser is visible by default: on a server with no display, run under `xvfb-run` |
+| Coverage | Quora question pages, topic feeds and profiles, as an anonymous reader sees them, on the twenty-four language sites: one row per answer. Upvotes, views, creation time and full text only on rows the inlined payload covers (see the table above and [2](#2-a-topic-run-has-no-upvotes-views-or-creation-times)) |
+| Required for the documented scenario | **Question pages: nothing paid.** On 2026-12-11 one datacentre address, no proxy, no key, was served a question page (exit 0) — but that session was given 6 of the question's 255 answers (see [4](#4-how-many-answers-you-get-is-decided-at-load-not-by-scrolling)). **Topic feeds: no verified working path since 2026-11-23.** A Cloudflare challenge refused them from a datacentre address (2026-12-11) and through a residential proxy (the weekly canary on 2026-11-23, 11-30 and 12-07) |
+| Optional: residential proxies | Spread the request rate across addresses. Through a 2Captcha residential exit a question page returned 263 rows, complete, on 2026-12-07; the same exit did not get a topic feed past the challenge on the three canaries above |
+| Optional: 2Captcha Scraping Browser API | A remote browser over `--cdp-endpoint` (Playwright and pyppeteer). **Not measured against this repo in the 2026-12 pass**, so whether it is served a topic feed is not verified |
+| Optional: Scraper API | A question's answers in one request, every row payload-backed ($0.0005, measured 2026-09-15); returns no answers on a topic URL. Not re-measured since |
+| Optional: captcha solving, fingerprints | This repo does not attempt a solve on Quora's challenge (see [3](#3-the-block-is-cloudflare-and-the-addresss-recent-rate-is-what-decides)), so captcha solving buys nothing here today; a fingerprint is a separate subscription |
+| Measured | Free runs on 2026-12-11 and the weekly canary on 2026-12-07, both at `c4cac46`; the topic refusal also on the canaries of 2026-11-23 and 2026-11-30. See [Verification](#verification) |
 
 ---
 
@@ -136,6 +151,16 @@ Three things follow:
 
 So `--delay` is the cheapest lever, `--proxy-file` is the one that scales, and
 "it worked an hour ago" is not evidence that it will work now.
+
+**Topic feeds since 2026-11-23 do not fit that picture.** The weekly canary
+fetches one question page and one topic feed through the same residential
+proxy exit, a few fetches a week. Its question page was served in full each
+time, and its topic feed was challenged on every attempt on 2026-11-23,
+2026-11-30 and 2026-12-07 (3 attempts each, exit 3,
+`stop_reason: blocked_cloudflare`); a datacentre address with no proxy got the
+same answer on 2026-12-11. So for topic feeds the request rate is not shown
+to be what decides, and neither `--delay` nor a residential proxy is a
+verified way through today.
 
 And one thing that follows for your wallet, stated precisely because it
 decides whether a 2Captcha key would help you here. A **managed** challenge
@@ -410,8 +435,10 @@ payloads, 0 answer objects, 0 cards — because a topic's answers arrive over a
 later XHR. `--wait-element 'a.answer_timestamp'` does not help: the same URL
 took sixteen seconds instead of three and came back with the same shell.
 
-So: the API for a question read in depth-of-columns, a browser engine for a
-topic feed or for breadth of rows.
+So: the API for a question read in depth-of-columns, a browser engine for
+breadth of rows. A topic feed needs a browser engine, and since 2026-11-23 no
+path has been verified to get one past the challenge (see
+[Requirements and access](#requirements-and-access)).
 
 ## Do you need any of the paid products?
 
@@ -436,7 +463,12 @@ three fetches of one question page (exit 3), while the canary through a US
 residential proxy exit was served the question and a topic feed in full the
 same hour.
 
-So what the paid products buy here is **rate**: many addresses is how you
+Topic feeds are the exception since 2026-11-23: refused from a datacentre
+address and through a residential proxy alike (see
+[Requirements and access](#requirements-and-access)), so for them no paid
+product listed below is verified to help.
+
+So what the paid products buy here, for question pages and profiles, is **rate**: many addresses is how you
 fetch a lot of Quora, and one address plus a generous `--delay` is how you
 fetch a little of it for free.
 
@@ -490,6 +522,23 @@ Measured coverage on four captures, two languages:
 
 ---
 
+## Verification
+
+Two free live runs on 2026-12-11 and the 2026-12-07 canary, at `c4cac46`, plus the two canaries before it. The 2Captcha
+Scraping Browser API was not measured in this pass, and no topic feed has been
+served to any client tried since 2026-11-23.
+
+| Date, commit | Check | Conditions | Result |
+|---|---|---|---|
+| 2026-12-11, `c4cac46` | Question URL, Playwright, `--pages 1` | `xvfb-run`, visible browser (the default), one datacentre address (Hetzner), no proxy, no `.env` | exit 0, status complete, 6 rows: the session was served 6 of the question's 255 answers, and the run warned that it was |
+| 2026-12-11, `c4cac46` | Topic URL, Playwright, `--pages 1` | the same | Cloudflare challenge, exit 3 |
+| 2026-12-11, `c4cac46` | Offline suite and repository checks | `python3 smoke_test.py`, `python3 .github/ci_checks.py --all`, core requirements only | passed |
+| 2026-12-07, `c4cac46` | [Canary](https://github.com/2scraper/quora-scraper/actions/workflows/canary.yml), question `What-is-machine-learning-4` | a GitHub runner, through the `QUORA_PROXY` secret (a 2Captcha residential exit) | 263 rows, status complete; 2–3% of rows payload-backed |
+| 2026-12-07, `c4cac46` | Canary, topic `Machine-Learning` | the same | Cloudflare challenge on all 3 attempts, exit 3, `stop_reason: blocked_cloudflare` |
+| 2026-11-23, 2026-11-30 | Canary, topic | the same | the same refusal; the last fully green canary was 2026-11-16 |
+
+---
+
 ## Testing
 
 ```bash
@@ -512,8 +561,11 @@ Quora's own markup stay verbatim.
 path and a topic URL for the DOM-only one — and asserts that each behaves the
 way this README says it does. A run that did not parse real rows (blocked,
 never got its content, partial, or empty) turns the badge red rather than
-green: from a shared GitHub runner Cloudflare's rate-based challenge does
-refuse some days, and a `QUORA_PROXY` secret is what makes those days testable.
+green: from a shared GitHub runner Cloudflare's challenge does refuse some
+days, which is why the canary runs through a `QUORA_PROXY` secret. That proxy
+kept the question half green, but the topic half has been refused through it
+on every run from 2026-11-23 to 2026-12-07, so the badge has been red since
+(last fully green: 2026-11-16). See [Verification](#verification).
 
 Both canary runs pass `--proxy-budget-mb 25`, above the scraper's own 10 MB
 default, which is unchanged. Measured 2026-10-21 through `QUORA_PROXY`: a
