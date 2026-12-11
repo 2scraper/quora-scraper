@@ -61,6 +61,13 @@ bad default or violating the promise quietly.
 
 ### Changed
 
+- Docs: README gains **Requirements and access** and **Verification**
+  sections with dated measurements (2026-12-07 canary, 2026-12-11 free runs).
+  Question pages are served without a paid product; topic feeds have had no
+  verified working path since 2026-11-23 (a Cloudflare challenge from a
+  datacentre address and through a residential proxy). Statements that a
+  residential proxy or `--delay` gets a topic feed through, and that the inline
+  payload covers a question run's rows, now carry those measurements.
 - CI only: the offline-checks job runs on `ubuntu-24.04` instead of `ubuntu-latest`, which moved to Ubuntu 26.04, where `actions/setup-python` has no Python 3.9 build. 3.9 stays the supported floor.
 - Docker: the image installs `libatomic1` before Playwright. Recent Playwright releases' Node driver needs it to run `playwright install` at all, and the slim base image does not ship it, so the image build failed.
 - A page that never loads is now logged with the browser's own reason, in all three engines. Before, Playwright logged every failed navigation as "Timeout loading ..." with no reason, even when the error came 64 ms after the navigation started (canary 2026-10-20, topic run through `QUORA_PROXY`). Now a real timeout still reads "Timeout loading", any other navigation error reads "Navigation failed loading", and both include the error's first line with proxy credentials masked. The sidecar gains `load_error`: the reason for the first page that never loaded, or `null`. Exit codes and `stop_reason` are unchanged.
